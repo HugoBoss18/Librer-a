@@ -1,0 +1,11 @@
+.acerca-de__contenido {
+  max-width: 52rem;
+}
+
+.acerca-de__logo {
+  flex: 0 0 auto;
+}
+
+.acerca-de__descripcion {
+  max-width: 42rem;
+}

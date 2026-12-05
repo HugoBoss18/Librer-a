@@ -1,7 +1,8 @@
 # paginas/tests.py
 from django.test import SimpleTestCase
 from django.urls import reverse, resolve
-from .views import VistaInicio  # nuevo
+from django.templatetags.static import static
+from .views import VistaAcercaDe, VistaInicio  # nuevo
 
 
 class PruebasPaginaInicio(SimpleTestCase):
@@ -30,8 +31,35 @@ class PruebasPaginaInicio(SimpleTestCase):
         respuesta = self.client.get("/")
         self.assertContains(respuesta, "<h1>Página de inicio</h1>", html=True, count=1)
         self.assertContains(respuesta, "<title>Librería - Inicio</title>", html=True)
+        self.assertContains(respuesta, '<span id="anio"></span>', html=True)
+        self.assertNotContains(respuesta, static("paginas/css/acerca_de.css"))
 
     def test_url_resuelve_vista_inicio(self):  # nuevo
         vista = resolve("/")
         self.assertEqual(vista.func.view_class, VistaInicio)
         self.assertEqual(vista.url_name, "inicio")
+
+class PruebasPaginaAcercaDe(SimpleTestCase):  # nuevo
+    def setUp(self):
+        url = reverse("acerca_de")
+        self.respuesta = self.client.get(url)
+
+    def test_url_existe_en_ubicacion_correcta(self):
+        respuesta = self.client.get("/acerca-de/")
+        self.assertEqual(respuesta.status_code, 200)
+
+    def test_plantilla_acerca_de(self):
+        self.assertTemplateUsed(self.respuesta, "acerca_de.html")
+        self.assertContains(self.respuesta, "<h1>Acerca de</h1>", html=True)
+
+    def test_url_resuelve_vista_acerca_de(self):
+        vista = resolve("/acerca-de/")
+        self.assertEqual(vista.func.view_class, VistaAcercaDe)
+
+    def test_archivos_estaticos(self):
+        self.assertContains(self.respuesta, "bootstrap.min.css")
+        self.assertContains(self.respuesta, static("css/base.css"))
+        self.assertContains(self.respuesta, static("img/favicon.svg"))
+        self.assertContains(self.respuesta, static("js/base.js"))
+        self.assertContains(self.respuesta, static("img/logo.svg"), count=2)
+        self.assertContains(self.respuesta, static("paginas/css/acerca_de.css"))

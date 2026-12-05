@@ -12,6 +12,16 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 
+from django.contrib.messages import constants as messages
+
+from environs import Env
+
+env = Env()
+
+env.read_env()
+
+
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,6 +47,18 @@ INSTALLED_APPS = [
     "django.contrib.sessions",#sesiones guardadas en la base de datos
     "django.contrib.messages",
     "django.contrib.staticfiles",
+     # Paquetes de terceros
+    "crispy_forms",  # nuevo
+    "crispy_bootstrap5",  # nuevo
+    #Paquetes de terceros
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.discord",
+    "allauth.socialaccount.providers.github",
+    "allauth.socialaccount.providers.gitlab",
+    "allauth.socialaccount.providers.google",
+    #Apps Locales
     "cuentas",
     "paginas",
 ]
@@ -49,6 +71,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware", #agrega request.user a cada request, para saber si el usuario está autenticado
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware", #middleware de allauth para manejar la autenticación
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -74,16 +97,22 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": "postgres",
-        "USER": "postgres",
-        "PASSWORD": "postgres",
-        "HOST": "db",
-        "PORT": "5432",
-    }
+    'default': env.dj_db_url('DATABASE_URL'),
 }
+DATABASES["default"]["PASSWORD"] = env.str("POSTGRES_PASSWORD")
+
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.postgresql",
+#         "NAME": "postgres",
+#         "USER": "postgres",
+#         "PASSWORD": "postgres",
+#         "HOST": "db",
+#         "PORT": "5432",
+#     }
+# }
 
 
 # Password validation
@@ -120,12 +149,46 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "estaticos/"
+STATICFILES_DIRS=[BASE_DIR / 'estaticos']
+STATIC_ROOT = BASE_DIR / 'archivos_estaticos'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "cuentas.UsuarioPersonalizado"
+
+
 LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "inicio"
+
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+ACCOUNT_LOGIN_METHODS = {'email'}
+ACCOUNT_SIGNUP_FIELDS = {'email*', 'password1*', 'password2*'}
+ACCOUNT_SESSION_REMEMBER = True
+
+# Formularios con Bootstrap
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"  # nuevo
+CRISPY_TEMPLATE_PACK = "bootstrap5"  # nuevo
+
+MESSAGE_TAGS = {
+    messages.ERROR: 'danger',
+}
+
+SOCIALACCONT_PROVIDERS={
+    'google':{
+        'AUTH_PARAMS':{'promt': 'select_account'},
+    }
+}
+
+SECRET_KEY = env.str('SECRET_KEY')
+DEBUG=env.bool('DEBUG', default=False)
+CSFR_TRUSTED_ORIGINS=env.list('CSFR_TRUSTED_ORIGINS', default=[])
+ALLOWED_HOSTS=env.list('ALLOWED_HOSTS', default=['localhost','127.0.0.1'])
