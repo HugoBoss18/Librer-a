@@ -1,7 +1,22 @@
 # cuentas/tests.py
+from urllib.parse import parse_qs, urlsplit
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import resolve, reverse
+from allauth.socialaccount.models import SocialApp  # nuevo
+
+
+SOCIALACCOUNT_PROVIDERS_TEST = {
+    "discord": {"APPS": []},
+    "github": {"APPS": []},
+    "gitlab": {"APPS": []},
+    "google": {
+        **settings.SOCIALACCOUNT_PROVIDERS.get("google", {}),
+        "APPS": [],
+    },
+}
 
 
 class PruebasRegistro(TestCase):
@@ -150,3 +165,89 @@ class PruebasUsuarioPersonalizado(TestCase):
         self.assertTrue(admin.is_active)
         self.assertTrue(admin.is_staff)
         self.assertTrue(admin.is_superuser)
+
+@override_settings(
+    SOCIALACCOUNT_PROVIDERS=SOCIALACCOUNT_PROVIDERS_TEST
+)
+class PruebasRedesSociales(TestCase):
+    proveedores = ["discord", "github", "gitlab", "google"]
+
+    def test_sin_aplicaciones_no_hay_botones(self):
+        respuesta = self.client.get(reverse("account_login"))
+        self.assertNotContains(respuesta, "Continuar con")
+
+    def test_botones_de_proveedores(self):
+        for proveedor in self.proveedores:
+            SocialApp.objects.create(
+                provider=proveedor,
+                name=proveedor,
+                client_id="id-de-prueba",
+                secret="secreto-de-prueba",
+            )
+        respuesta = self.client.get(reverse("account_login"))
+        for nombre in ["Discord", "GitHub", "GitLab", "Google"]:
+            self.assertContains(respuesta, f"Continuar con {nombre}")
+        for proveedor in self.proveedores:
+            self.assertContains(
+                respuesta,
+                f'/estaticos/img/proveedores/{proveedor}.svg',
+            )
+
+    def test_github_redirige_al_proveedor(self):
+        SocialApp.objects.create(
+            provider="github",
+            name="GitHub",
+            client_id="id-de-prueba",
+            secret="secreto-de-prueba",
+        )
+        respuesta = self.client.post(reverse("github_login"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertTrue(
+            respuesta["Location"].startswith("https://github.com/login/oauth/authorize")
+        )
+        self.assertIn("client_id=id-de-prueba", respuesta["Location"])
+        self.assertIn("github%2Flogin%2Fcallback", respuesta["Location"])
+
+    def test_google_pide_seleccionar_cuenta(self):
+        SocialApp.objects.create(
+            provider="google",
+            name="Google",
+            client_id="id-de-prueba",
+            secret="secreto-de-prueba",
+        )
+        respuesta = self.client.post(reverse("google_login"))
+        self.assertEqual(respuesta.status_code, 302)
+        parametros = parse_qs(urlsplit(respuesta["Location"]).query)
+        self.assertEqual(parametros["prompt"], ["select_account"])
+
+    def test_cuentas_conectadas_desde_menu(self):
+        SocialApp.objects.create(
+            provider="github",
+            name="GitHub",
+            client_id="id-de-prueba",
+            secret="secreto-de-prueba",
+        )
+        usuario = get_user_model().objects.create_user(
+            username="lectora",
+            email="lectora@ejemplo.mx",
+            password="Clave-segura-2026",
+        )
+        self.client.force_login(usuario)
+        respuesta_inicio = self.client.get(reverse("inicio"))
+        self.assertContains(respuesta_inicio, "Cuentas conectadas")
+        self.assertContains(
+            respuesta_inicio,
+            f'href="{reverse("socialaccount_connections")}"',
+        )
+
+        respuesta_conexiones = self.client.get(reverse("socialaccount_connections"))
+        self.assertEqual(respuesta_conexiones.status_code, 200)
+        self.assertTemplateUsed(respuesta_conexiones, "_base.html")
+        self.assertContains(
+            respuesta_conexiones,
+            "/estaticos/img/proveedores/github.svg",
+        )
+        self.assertContains(
+            respuesta_conexiones,
+            'href="/cuentas/github/login/?process=connect"',
+        )

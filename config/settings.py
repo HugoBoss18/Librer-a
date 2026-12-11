@@ -182,11 +182,11 @@ MESSAGE_TAGS = {
     messages.ERROR: 'danger',
 }
 
-SOCIALACCONT_PROVIDERS={
-    'google':{
-        'AUTH_PARAMS':{'promt': 'select_account'},
-    }
-}
+# SOCIALACCONT_PROVIDERS={
+#     'google':{
+#         'AUTH_PARAMS':{'promt': 'select_account'},
+#     }
+# }
 
 SECRET_KEY = env.str('SECRET_KEY')
 DEBUG=env.bool('DEBUG', default=False)
@@ -195,23 +195,30 @@ ALLOWED_HOSTS=env.list('ALLOWED_HOSTS', default=['localhost','127.0.0.1'])
 
 
 def llaves_sociales(prefijo):
-    client_ide = env.str(f"{prefijo}_CLIENT_ID", default=None)
-    if not client_ide:
+    client_id = env.str(f"{prefijo}_CLIENT_ID", default=None)
+
+    if not client_id:
         return []
-    return [{'cliente_id': client_ide, 'secret': env.str(f"{prefijo}_SECRET", default=None)}]
+
+    return [{
+        'client_id': client_id,
+        'secret': env.str(f"{prefijo}_SECRET", default=''),
+        'key': '',
+    }]
+
 
 SOCIALACCOUNT_PROVIDERS = {
     'discord': {
-        'APP': llaves_sociales('DISCORD')
+        'APPS': llaves_sociales('DISCORD'),
     },
     'github': {
-        'APP': llaves_sociales('GITHUB')
+        'APPS': llaves_sociales('GITHUB'),
     },
     'gitlab': {
-        'APP': llaves_sociales('GITLAB')
+        'APPS': llaves_sociales('GITLAB'),
     },
     'google': {
         'APPS': llaves_sociales('GOOGLE'),
         'AUTH_PARAMS': {'prompt': 'select_account'},
-    }
+    },
 }

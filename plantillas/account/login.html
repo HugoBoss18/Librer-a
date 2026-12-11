@@ -1,4 +1,4 @@
-<!-- templates/registration/login.html -->
+
 {% extends "_base.html" %}
 {% load crispy_forms_tags %}
 
@@ -8,11 +8,14 @@
   <div class="row justify-content-center">
     <div class="col-md-6 col-lg-5">
       <h1 class="h3 mb-3">Iniciar sesión</h1>
+
       <form method="post">
         {% csrf_token %}
         {{ form|crispy }}
         <button type="submit" class="btn btn-primary">Entrar</button>
       </form>
+
+      {% include "socialaccount/snippets/login.html" %}
     </div>
   </div>
 {% endblock contenido %}
