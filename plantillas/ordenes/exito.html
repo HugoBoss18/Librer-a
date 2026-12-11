@@ -1,0 +1,30 @@
+
+{% extends "_base.html" %}
+
+{% block titulo %}Gracias por tu compra{% endblock titulo %}
+
+{% block contenido %}
+  <h1 class="h3">¡Gracias por tu compra!</h1>
+
+  {% if orden %}
+    {% if orden.estado == "pagada" %}
+      <p>
+        Recibimos tu pago de <strong>${{ orden.precio }}</strong>
+        por <strong>{{ orden.libro.titulo }}</strong>.
+      </p>
+    {% else %}
+      <p>
+        Estamos confirmando tu pago con Stripe. En unos segundos
+        podrás consultar su estado en
+        <a href="{% url 'mis_ordenes' %}">Mis compras</a>.
+      </p>
+    {% endif %}
+  {% else %}
+    <p>No encontramos una orden asociada a esta sesión.</p>
+    <a href="{% url 'mis_ordenes' %}">Consultar mis compras</a>
+  {% endif %}
+
+  <a href="{% url 'lista_libros' %}" class="btn btn-outline-primary">
+    Seguir comprando
+  </a>
+{% endblock contenido %}

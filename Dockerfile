@@ -7,7 +7,7 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /code
 
-COPY ./requerimientos.txt .
-RUN pip install --no-cache-dir --upgrade -r requerimientos.txt
+COPY ./requirements.txt .
+RUN pip install --no-cache-dir --upgrade -r requirements.txt
 
 COPY . .

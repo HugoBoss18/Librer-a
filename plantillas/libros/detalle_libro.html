@@ -20,6 +20,18 @@
       <h1>{{ libro.titulo }}</h1>
       <p class="lead mb-1">{{ libro.autor }}</p>
       <p class="fs-5">${{ libro.precio }}</p>
+      {% if user.is_authenticated %}  <!-- nuevo -->
+        {% if ya_comprado %}
+          <p>Ya lo compraste</p>
+        {% else %}
+          <form method="post" action="{% url 'comprar_libro' libro.pk %}">  <!-- nuevo -->
+            {% csrf_token %}  <!-- nuevo -->
+            <button type="submit" class="btn btn-success">Comprar</button>  <!-- nuevo -->
+          </form>  <!-- nuevo -->
+        {% endif %}
+      {% else %}  <!-- nuevo -->
+        <p><a href="{% url 'account_login' %}?next={{ request.path }}">Inicia sesión</a> para comprar.</p>  <!-- nuevo -->
+      {% endif %}  <!-- nuevo -->
       {% if perms.libros.change_libro %}
         <a href="{% url 'editar_libro' libro.pk %}" class="btn btn-outline-primary">Editar libro</a>
       {% endif %}

@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "cuentas",
     "paginas",
     "libros",
+    "ordenes",
 ]
 
 MIDDLEWARE = [
@@ -212,7 +213,7 @@ MESSAGE_TAGS = {
 SECRET_KEY = env.str('SECRET_KEY')
 DEBUG=env.bool('DEBUG', default=False)
 CSFR_TRUSTED_ORIGINS=env.list('CSFR_TRUSTED_ORIGINS', default=[])
-ALLOWED_HOSTS=env.list('ALLOWED_HOSTS', default=['localhost','127.0.0.1'])
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "web"])  # cambia
 
 
 def llaves_sociales(prefijo):
@@ -243,3 +244,6 @@ SOCIALACCOUNT_PROVIDERS = {
         'AUTH_PARAMS': {'prompt': 'select_account'},
     },
 }
+
+STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")  # nuevo
+STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")  # nuevo

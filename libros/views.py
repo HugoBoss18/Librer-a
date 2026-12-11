@@ -15,6 +15,7 @@ from django.views.generic import (
 )  # cambia
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin  # nuevo
 from django.contrib.messages.views import SuccessMessageMixin  # nuevo
+from ordenes.models import Orden
 
 from django.urls import reverse_lazy
 
@@ -42,6 +43,14 @@ class VistaDetalleLibro(DetailView):
         context["ya_reseno"] = (
             self.request.user.is_authenticated
             and self.object.resenas.filter(autor=self.request.user).exists()
+        )
+        context["ya_comprado"] = (
+            self.request.user.is_authenticated
+            and Orden.objects.filter(
+                comprador=self.request.user,
+                libro=self.object,
+                estado=Orden.Estado.PAGADA,
+            ).exists()
         )
         context["form"] = FormularioResena()
         return context
