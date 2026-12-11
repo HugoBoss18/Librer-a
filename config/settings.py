@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     #Apps Locales
     "cuentas",
     "paginas",
+    "libros",
 ]
 
 MIDDLEWARE = [
@@ -159,7 +160,7 @@ STATIC_ROOT = BASE_DIR / 'archivos_estaticos'
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "cuentas.UsuarioPersonalizado"
 
-
+LOGIN_URL = "account_login"  # nuevo
 LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "inicio"
 

@@ -24,4 +24,5 @@ urlpatterns = [
     path("", include("paginas.urls")),  # nuevo
     path("cuentas/", include("cuentas.urls")),
     path("cuentas/", include("allauth.urls")),  # nuevo
+    path("libros/", include("libros.urls")),  # nuevo
 ]
