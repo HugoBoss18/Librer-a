@@ -209,13 +209,21 @@ class PruebasRedesSociales(TestCase):
         self.assertIn("github%2Flogin%2Fcallback", respuesta["Location"])
 
     def test_google_pide_seleccionar_cuenta(self):
-        SocialApp.objects.create(
-            provider="google",
-            name="Google",
-            client_id="id-de-prueba",
-            secret="secreto-de-prueba",
-        )
-        respuesta = self.client.post(reverse("google_login"))
+        google_settings = dict(SOCIALACCOUNT_PROVIDERS_TEST["google"])
+        google_settings["APPS"] = [
+            {
+                "client_id": "id-de-prueba",
+                "secret": "secreto-de-prueba",
+                "key": "",
+            }
+        ]
+        with self.settings(
+            SOCIALACCOUNT_PROVIDERS={
+                **SOCIALACCOUNT_PROVIDERS_TEST,
+                "google": google_settings,
+            }
+        ):
+            respuesta = self.client.post(reverse("google_login"))
         self.assertEqual(respuesta.status_code, 302)
         parametros = parse_qs(urlsplit(respuesta["Location"]).query)
         self.assertEqual(parametros["prompt"], ["select_account"])
