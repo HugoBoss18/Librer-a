@@ -1,12 +1,13 @@
-{ % extends "_base.html" %}
+<!-- templates/allauth/layouts/base.html -->
+{% extends "_base.html" %}
 
 {% block titulo %}{% block head_title %}{% endblock head_title %}{% endblock titulo %}
 
 {% block contenido %}
   <div class="row justify-content-center">
-    <div class="col-md-6 col-lg-5">
-      {% block form %}
-      {% endblock form %}
+    <div class="col-md-8 col-lg-6">
+      {% block content %}
+      {% endblock content %}
     </div>
   </div>
 {% endblock contenido %}

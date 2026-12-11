@@ -12,7 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 
-from django.contrib.messages import constants as messages
+from django.contrib.messages import constants as messages  # nuevo
 
 from environs import Env
 
@@ -170,9 +170,9 @@ AUTHENTICATION_BACKENDS = [
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-ACCOUNT_LOGIN_METHODS = {'email'}
-ACCOUNT_SIGNUP_FIELDS = {'email*', 'password1*', 'password2*'}
-ACCOUNT_SESSION_REMEMBER = True
+ACCOUNT_LOGIN_METHODS = {"email"}  # nuevo
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]  # nuevo
+ACCOUNT_SESSION_REMEMBER = True  # nuevo
 
 # Formularios con Bootstrap
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"  # nuevo
@@ -192,3 +192,26 @@ SECRET_KEY = env.str('SECRET_KEY')
 DEBUG=env.bool('DEBUG', default=False)
 CSFR_TRUSTED_ORIGINS=env.list('CSFR_TRUSTED_ORIGINS', default=[])
 ALLOWED_HOSTS=env.list('ALLOWED_HOSTS', default=['localhost','127.0.0.1'])
+
+
+def llaves_sociales(prefijo):
+    client_ide = env.str(f"{prefijo}_CLIENT_ID", default=None)
+    if not client_ide:
+        return []
+    return [{'cliente_id': client_ide, 'secret': env.str(f"{prefijo}_SECRET", default=None)}]
+
+SOCIALACCOUNT_PROVIDERS = {
+    'discord': {
+        'APP': llaves_sociales('DISCORD')
+    },
+    'github': {
+        'APP': llaves_sociales('GITHUB')
+    },
+    'gitlab': {
+        'APP': llaves_sociales('GITLAB')
+    },
+    'google': {
+        'APPS': llaves_sociales('GOOGLE'),
+        'AUTH_PARAMS': {'prompt': 'select_account'},
+    }
+}
