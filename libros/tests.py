@@ -96,6 +96,10 @@ class PruebasResenas(TestCase):
             comentario="Primera versión.",
         )
         url = reverse("editar_resena", args=[self.libro.pk, resena.pk])
+        respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, url)
+        respuesta = self.client.get(url)
+        self.assertContains(respuesta, "Guardar cambios")
         respuesta = self.client.post(
             url, {"calificacion": "5", "comentario": "Versión corregida."}
         )
