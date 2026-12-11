@@ -1,0 +1,13 @@
+{% extends "account/email/base_message.txt" %}
+
+{% block content %}
+{% autoescape off %}
+Recibimos una solicitud para crear una cuenta en la Librería con este correo ({{ user.email }}).
+
+Para confirmar tu correo, visita el siguiente enlace:
+
+{{ activate_url }}
+
+Si no fuiste tú, ignora este mensaje: nadie podrá usar la cuenta sin confirmarla.
+{% endautoescape %}
+{% endblock content %}

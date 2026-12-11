@@ -1,0 +1,8 @@
+{% autoescape off %}
+Hola:
+
+{% block content %}{% endblock content %}
+
+Gracias,
+El equipo de la Librería
+{% endautoescape %}

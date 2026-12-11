@@ -168,11 +168,29 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
-EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+EMAIL_BACKEND = env.str(
+    "EMAIL_BACKEND",
+    default="django.core.mail.backends.smtp.EmailBackend"
+)
+EMAIL_HOST = env.str("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)
+EMAIL_HOST_USER = env.str("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env.str("EMAIL_HOST_PASSWORD", default="")
+EMAIL_TIMEOUT = 10  # nuevo
+DEFAULT_FROM_EMAIL = env.str(  # nuevo
+    "DEFAULT_FROM_EMAIL", default="Librería <no-responder@localhost>"
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL  # nuevo
 
 ACCOUNT_LOGIN_METHODS = {"email"}  # nuevo
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]  # nuevo
 ACCOUNT_SESSION_REMEMBER = True  # nuevo
+ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Librería] "  # nuevo
+ACCOUNT_EMAIL_VERIFICATION = "mandatory"  # nuevo
+ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True  # nuevo
+ACCOUNT_EMAIL_NOTIFICATIONS = True  # nuevo
 
 # Formularios con Bootstrap
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"  # nuevo
