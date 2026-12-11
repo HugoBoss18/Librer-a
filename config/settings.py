@@ -153,6 +153,8 @@ USE_TZ = True
 STATIC_URL = "estaticos/"
 STATICFILES_DIRS=[BASE_DIR / 'estaticos']
 STATIC_ROOT = BASE_DIR / 'archivos_estaticos'
+MEDIA_URL = "media/"  # nuevo
+MEDIA_ROOT = BASE_DIR / "media"  # nuevo
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

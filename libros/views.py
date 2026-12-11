@@ -3,6 +3,9 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin  # nuevo
+
+
 
 from .forms import FormularioResena
 from .models import Libro, Resena
@@ -74,3 +77,21 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         context["ya_reseno"] = True
         context["editando"] = True
         return context
+
+
+class VistaNuevoLibro(LoginRequiredMixin, UserPassesTestMixin, CreateView):  # nuevo
+    model = Libro
+    fields = ["titulo", "autor", "precio", "portada", "muestra"]
+    template_name = "libros/nuevo_libro.html"
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+
+class VistaEditarLibro(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+    model = Libro
+    fields = ["titulo", "autor", "precio", "portada", "muestra"]
+    template_name = "libros/nuevo_libro.html"
+
+    def test_func(self):
+        return self.request.user.is_staff

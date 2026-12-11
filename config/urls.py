@@ -16,8 +16,11 @@ Including another URLconf
 """
 
 # config/urls.py
+from django.conf import settings  # nuevo
+from django.conf.urls.static import static  # nuevo
 from django.contrib import admin
-from django.urls import path, include  # nuevo
+from django.urls import path, include
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -25,4 +28,4 @@ urlpatterns = [
     path("cuentas/", include("cuentas.urls")),
     path("cuentas/", include("allauth.urls")),  # nuevo
     path("libros/", include("libros.urls")),  # nuevo
-]
+]  + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # nuevo
