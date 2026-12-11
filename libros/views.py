@@ -1,10 +1,22 @@
 # libros/views.py
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.mixins import (
+    LoginRequiredMixin,
+    PermissionRequiredMixin,  # nuevo
+    UserPassesTestMixin,
+)
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    ListView,
+    UpdateView,
+)  # cambia
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin  # nuevo
+from django.contrib.messages.views import SuccessMessageMixin  # nuevo
 
+from django.urls import reverse_lazy
 
 
 from .forms import FormularioResena
@@ -79,19 +91,41 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         return context
 
 
-class VistaNuevoLibro(LoginRequiredMixin, UserPassesTestMixin, CreateView):  # nuevo
+class VistaNuevoLibro(PermissionRequiredMixin, CreateView):  # cambia
     model = Libro
     fields = ["titulo", "autor", "precio", "portada", "muestra"]
     template_name = "libros/nuevo_libro.html"
+    permission_required = "libros.add_libro"  # nuevo
 
     def test_func(self):
         return self.request.user.is_staff
 
 
-class VistaEditarLibro(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
+class VistaEditarLibro(PermissionRequiredMixin, UpdateView):
     model = Libro
     fields = ["titulo", "autor", "precio", "portada", "muestra"]
     template_name = "libros/nuevo_libro.html"
+    permission_required = "libros.change_libro"
+
+class VistaEliminarResena(  # nuevo
+    LoginRequiredMixin, UserPassesTestMixin, SuccessMessageMixin, DeleteView
+):
+    model = Resena
+    template_name = "libros/eliminar_resena.html"
+    success_message = "Se eliminó la reseña."
 
     def test_func(self):
-        return self.request.user.is_staff
+        usuario = self.request.user
+        return self.get_object().autor == usuario or usuario.has_perm(
+            "libros.moderar_resenas"
+        )
+
+    def get_success_url(self):
+        return self.object.libro.get_absolute_url()
+
+
+class VistaEliminarLibro(PermissionRequiredMixin, DeleteView):
+    model = Libro
+    template_name = "libros/eliminar_libro.html"
+    permission_required = "libros.delete_libro"
+    success_url = reverse_lazy("lista_libros")
