@@ -6,24 +6,25 @@ import tempfile
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core.management import call_command
+from django.core.cache import cache  # nuevo
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils.http import urlencode
 from PIL import Image
 
-
 from .models import Libro, Resena
+from .views import VistaBusqueda
 
 
 MEDIA_DE_PRUEBA = tempfile.mkdtemp()
 
 
-def imagen_de_prueba(nombre="portada.jpg"):
+def imagen_de_prueba(nombre="portada.jpg", size=(40, 60)):
     archivo = io.BytesIO()
-    Image.new("RGB", (40, 60), "brown").save(archivo, "JPEG")
+    Image.new("RGB", size, "brown").save(archivo, "JPEG")
     return SimpleUploadedFile(nombre, archivo.getvalue(), content_type="image/jpeg")
 
 
@@ -207,8 +208,23 @@ class PruebasPortadas(TestCase):
         libro = Libro.objects.get(titulo="Balún Canán")
         self.assertRedirects(respuesta, libro.get_absolute_url())
         self.assertTrue(libro.portada.name.startswith("portadas/"))
+        self.assertTrue(libro.miniatura.name.startswith("portadas/miniaturas/"))
+        with Image.open(libro.miniatura) as miniatura:
+            self.assertLessEqual(miniatura.width, 40)
+            self.assertLessEqual(miniatura.height, 60)
         respuesta = self.client.get(libro.get_absolute_url())
         self.assertContains(respuesta, libro.portada.url)
+
+    def test_lista_usa_la_miniatura(self):
+        libro = Libro.objects.create(
+            titulo="Balún Canán",
+            autor="Rosario Castellanos",
+            precio="199.00",
+            portada=imagen_de_prueba(size=(400, 600)),
+        )
+        respuesta = self.client.get(reverse("lista_libros"))
+        self.assertContains(respuesta, libro.miniatura.url)
+        self.assertNotContains(respuesta, libro.portada.url)
 
     def test_rechaza_archivo_que_no_es_imagen(self):
         self.client.force_login(self.empleada)
@@ -446,6 +462,7 @@ class PruebasBusqueda(TestCase):
         respuesta = self.buscar("fuentes")
         self.assertContains(respuesta, "Aura")
         self.assertNotContains(respuesta, "Pedro Páramo")
+        self.assertContains(respuesta, ">Buscar</button>")
 
     def test_busca_terminos_en_cualquier_orden(self):
         libro = Libro.objects.create(
@@ -489,6 +506,23 @@ class PruebasBusqueda(TestCase):
         self.assertContains(respuesta, "2.3 / 5")
         self.assertEqual(len(respuesta.context["libros"]), 1)
 
+    def test_busqueda_anota_el_promedio_en_una_consulta(self):
+        libro = Libro.objects.get(titulo="Aura")
+        Resena.objects.create(
+            libro=libro,
+            autor=self.lector,
+            calificacion=4,
+            comentario="Muy buena.",
+        )
+        vista = VistaBusqueda()
+        vista.setup(RequestFactory().get(self.url, {"q": "fuentes"}))
+
+        with self.assertNumQueries(1):
+            resultado = vista.get_queryset().get(pk=libro.pk)
+
+        self.assertEqual(resultado.promedio, 4)
+        self.assertContains(self.buscar("fuentes"), "★ 4.0 / 5")
+
     def test_precio_maximo_sin_consulta(self):
         respuesta = self.client.get(self.url, {"q": "", "max": "160"})
         self.assertContains(respuesta, "Aura")
@@ -530,3 +564,71 @@ class PruebasBusqueda(TestCase):
         respuesta = self.buscar("<b>hola</b>")
         self.assertContains(respuesta, "&lt;b&gt;hola&lt;/b&gt;")
         self.assertNotContains(respuesta, "<b>hola</b>")
+
+
+class PruebasRendimiento(TestCase):  # nuevo
+    @classmethod
+    def setUpTestData(cls):
+        cls.libro = Libro.objects.create(
+            titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00"
+        )
+        for n in range(5):
+            lector = get_user_model().objects.create_user(
+                username=f"lector{n}",
+                email=f"lector{n}@ejemplo.mx",
+                password="Clave-segura-2026",
+            )
+            Resena.objects.create(
+                libro=cls.libro, autor=lector, calificacion=4, comentario="Muy bueno."
+            )
+
+    def setUp(self):
+        cache.clear()
+
+    def test_detalle_con_consultas_fijas(self):
+        with self.assertNumQueries(3):
+            respuesta = self.client.get(self.libro.get_absolute_url())
+        self.assertContains(respuesta, "lector4")
+
+    def test_lista_con_promedio_en_dos_consultas(self):
+        with self.assertNumQueries(2):
+            respuesta = self.client.get(reverse("lista_libros"))
+        self.assertContains(respuesta, "★ 4.0")
+
+    def test_lista_usa_el_fragmento_cacheado_por_pagina(self):
+        url = reverse("lista_libros")
+        self.client.get(url)
+        with self.assertNumQueries(1):
+            respuesta = self.client.get(url)
+        self.assertContains(respuesta, "Pedro Páramo")
+
+    def test_libro_nuevo_invalida_la_cache_de_la_lista(self):
+        self.client.get(reverse("lista_libros"))
+        catalogadora = get_user_model().objects.create_superuser(
+            username="catalogadora-cache",
+            email="catalogadora-cache@ejemplo.mx",
+            password="Clave-segura-2026",
+        )
+        self.client.force_login(catalogadora)
+        respuesta = self.client.post(
+            reverse("nuevo_libro"),
+            {"titulo": "A nuevo libro", "autor": "Autora", "precio": "120.00"},
+        )
+        libro = Libro.objects.get(titulo="A nuevo libro")
+        self.assertRedirects(respuesta, libro.get_absolute_url())
+        self.assertContains(self.client.get(reverse("lista_libros")), "A nuevo libro")
+
+    def test_resena_nueva_invalida_la_cache_de_la_lista(self):
+        self.client.get(reverse("lista_libros"))
+        lector = get_user_model().objects.create_user(
+            username="nuevo-lector",
+            email="nuevo-lector@ejemplo.mx",
+            password="Clave-segura-2026",
+        )
+        self.client.force_login(lector)
+        respuesta = self.client.post(
+            reverse("nueva_resena", args=[self.libro.pk]),
+            {"calificacion": "5", "comentario": "Excelente."},
+        )
+        self.assertRedirects(respuesta, self.libro.get_absolute_url())
+        self.assertContains(self.client.get(reverse("lista_libros")), "★ 4.2")

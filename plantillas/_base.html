@@ -40,6 +40,7 @@
                 placeholder="Título, autor o reseñas" aria-label="Buscar libros">
           <input class="form-control ms-2 w-auto" type="number" name="max" min="0" step="0.01"
                  value="{{ request.GET.max }}" placeholder="Precio máx." aria-label="Precio máximo">
+          <button class="btn btn-outline-success ms-2" type="submit">Buscar</button>
         </form>
         <ul class="navbar-nav text-nowrap">  <!-- nuevo: sin ms-auto -->
           {% if user.is_authenticated %}

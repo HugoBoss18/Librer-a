@@ -1,20 +1,57 @@
-<!-- templates/libros/lista_libros.html -->
 {% extends "_base.html" %}
-
+{% load cache %}  <!-- nuevo -->
 {% block titulo %}Libros{% endblock titulo %}
 
 {% block contenido %}
   <div class="d-flex justify-content-between align-items-center mb-4">
     <h1 class="mb-0">Libros</h1>
-    {% if perms.libros.add_libro %}  <!-- cambia -->
+    {% if perms.libros.add_libro %}
       <a href="{% url 'nuevo_libro' %}" class="btn btn-primary">Agregar libro</a>
     {% endif %}
   </div>
+
   <div class="list-group">
-    {% for libro in libros %}
-      {% include "libros/_libro.html" %}
-    {% empty %}
-      <p>Todavía no hay libros.</p>
-    {% endfor %}
+    {% cache 3600 lista_libros page_obj.number %}
+      {% for libro in libros %}
+        {% include "libros/_libro.html" %}
+      {% empty %}
+        <p>Todavía no hay libros.</p>
+      {% endfor %}
+    {% endcache %}
   </div>
+
+  {% if is_paginated %}
+    <nav aria-label="Paginación" class="mt-4">
+      <ul class="pagination justify-content-center">
+
+        {% if page_obj.has_previous %}
+          <li class="page-item">
+            <a class="page-link"
+               href="?q={{ request.GET.q|urlencode }}&page={{ page_obj.previous_page_number }}">
+              Anterior
+            </a>
+          </li>
+        {% endif %}
+
+        {% for numero in page_obj.paginator.page_range %}
+          <li class="page-item {% if page_obj.number == numero %}active{% endif %}">
+            <a class="page-link"
+               href="?q={{ request.GET.q|urlencode }}&page={{ numero }}">
+              {{ numero }}
+            </a>
+          </li>
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+          <li class="page-item">
+            <a class="page-link"
+               href="?q={{ request.GET.q|urlencode }}&page={{ page_obj.next_page_number }}">
+              Siguiente
+            </a>
+          </li>
+        {% endif %}
+
+      </ul>
+    </nav>
+  {% endif %}
 {% endblock contenido %}

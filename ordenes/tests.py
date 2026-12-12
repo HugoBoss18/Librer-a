@@ -179,3 +179,26 @@ class PruebasOrdenes(TestCase):
         self.client.force_login(self.lectora)
         respuesta = self.client.get(reverse("mis_ordenes"))
         self.assertContains(respuesta, "Aura")
+
+    def test_mis_compras_con_tres_ordenes_hace_tres_consultas(self):
+        libros = [
+            Libro.objects.create(
+                titulo=f"Libro {numero}",
+                autor="Autora",
+                precio="100.00",
+            )
+            for numero in range(3)
+        ]
+        for libro in libros:
+            Orden.objects.create(
+                comprador=self.lectora,
+                libro=libro,
+                precio=libro.precio,
+            )
+        self.client.force_login(self.lectora)
+
+        with self.assertNumQueries(3):
+            respuesta = self.client.get(reverse("mis_ordenes"))
+
+        for libro in libros:
+            self.assertContains(respuesta, libro.titulo)

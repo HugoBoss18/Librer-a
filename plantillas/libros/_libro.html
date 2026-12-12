@@ -3,22 +3,24 @@
 <a href="{{ libro.get_absolute_url }}"
    class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
   <span class="d-flex align-items-center gap-3">
-    {% if libro.portada %}
-      <img src="{{ libro.portada.url }}" alt="" width="40" height="60" class="rounded">
+    {% if libro.miniatura %}
+      <img src="{{ libro.miniatura.url }}" alt="" width="40" height="60" class="rounded" loading="lazy">
+    {% elif libro.portada %}
+      <img src="{{ libro.portada.url }}" alt="" width="40" height="60" class="rounded" loading="lazy">
     {% else %}
-      <img src="{% static 'img/sin-portada.svg' %}" alt="Sin portada" width="40" height="60" class="rounded">
+      <img src="{% static 'img/sin-portada.svg' %}" alt="Sin portada" width="40" height="60" class="rounded" loading="lazy">
     {% endif %}
     <span>
       <strong>{{ libro.titulo }}</strong><br>
       <small class="text-body-secondary">{{ libro.autor }}</small>
     </span>
   </span>
-  <span>
-    ${{ libro.precio }} ·
+  <span class="text-nowrap">
     {% if libro.promedio is not None %}
-      {{ libro.promedio|floatformat:1 }} / 5
+      <small class="text-warning me-2">★ {{ libro.promedio|floatformat:1 }} / 5</small>
     {% else %}
-      Sin reseñas
+      <small class="text-body-secondary me-2">Sin reseñas</small>
     {% endif %}
+    ${{ libro.precio }}
   </span>
 </a>

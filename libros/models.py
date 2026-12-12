@@ -1,12 +1,16 @@
 # libros/models.py
 import uuid
+from io import BytesIO
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.db.models import Avg
 from django.urls import reverse
+from PIL import Image
 
 TAMANO_MAXIMO_PORTADA = 2 * 1024 * 1024  # 2 MB
 
@@ -24,12 +28,39 @@ class Libro(models.Model):
     portada = models.ImageField(  # nuevo
         upload_to="portadas/", blank=True, validators=[validar_tamano_portada]
     )
+    miniatura = models.ImageField(upload_to="portadas/miniaturas/", blank=True)
 
     muestra = models.FileField(
         upload_to="muestras/",
         blank=True,
         validators=[FileExtensionValidator(["pdf"])],
     )
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        puede_guardar_portada = update_fields is None or "portada" in update_fields
+        portada_nueva = self._state.adding or (
+            self.portada and not self.portada._committed
+        )
+        if (
+            self.portada
+            and puede_guardar_portada
+            and (portada_nueva or not self.miniatura)
+        ):
+            with Image.open(self.portada) as imagen:
+                formato = imagen.format or "JPEG"
+                imagen.thumbnail((40, 60))
+                contenido = BytesIO()
+                imagen.save(contenido, format=formato)
+            self.miniatura.save(
+                Path(self.portada.name).name,
+                ContentFile(contenido.getvalue()),
+                save=False,
+            )
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "miniatura"}
+
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["titulo"]

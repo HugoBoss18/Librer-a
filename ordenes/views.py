@@ -67,9 +67,8 @@ class VistaMisOrdenes(LoginRequiredMixin, ListView):
     context_object_name = "ordenes"
 
     def get_queryset(self):
-        return (
-            Orden.objects.filter(comprador=self.request.user)
-            .select_related("libro")
+        return Orden.objects.filter(comprador=self.request.user).select_related(
+            "libro"
         )
 
 

@@ -19,6 +19,7 @@ class LibroAdmin(admin.ModelAdmin):
 
     @admin.display(description="Portada")
     def miniatura_portada(self, obj):
-        if obj.portada:
-            return format_html('<img src="{}" width="30">', obj.portada.url)
+        imagen = obj.miniatura or obj.portada
+        if imagen:
+            return format_html('<img src="{}" width="30">', imagen.url)
         return "-"

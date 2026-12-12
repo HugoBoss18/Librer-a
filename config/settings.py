@@ -9,6 +9,7 @@ https://docs.djangoproject.com/en/5.2/topics/settings/
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
+import sys  # nuevo
 
 from pathlib import Path
 
@@ -77,6 +78,8 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware", #middleware de allauth para manejar la autenticación
 ]
 
+
+
 ROOT_URLCONF = "config.urls"
 
 TEMPLATES = [
@@ -104,7 +107,10 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     'default': env.dj_db_url('DATABASE_URL'),
 }
+CACHES = {"default": env.dj_cache_url("CACHE_URL", default="locmem://")}  # nuevo
 DATABASES["default"]["PASSWORD"] = env.str("POSTGRES_PASSWORD")
+
+
 
 # DATABASES = {
 #     "default": {
@@ -216,6 +222,16 @@ DEBUG=env.bool('DEBUG', default=False)
 CSFR_TRUSTED_ORIGINS=env.list('CSFR_TRUSTED_ORIGINS', default=[])
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "web"])  # cambia
 
+
+TESTING = "test" in sys.argv  # nuevo
+
+if DEBUG and not TESTING:  # nuevo
+    INSTALLED_APPS += ["debug_toolbar"]  # nuevo
+    MIDDLEWARE.insert(0, "debug_toolbar.middleware.DebugToolbarMiddleware")  # nuevo
+    DEBUG_TOOLBAR_CONFIG = {"SHOW_TOOLBAR_CALLBACK": lambda request: True}  # nuevo
+
+if TESTING:  # nuevo
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}  # nuevo
 
 def llaves_sociales(prefijo):
     client_id = env.str(f"{prefijo}_CLIENT_ID", default=None)

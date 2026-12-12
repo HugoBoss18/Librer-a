@@ -7,7 +7,7 @@ from django.contrib.auth.mixins import (
     UserPassesTestMixin,
 )
 from django.contrib.postgres.search import SearchQuery, SearchVector
-from django.db.models import Avg, OuterRef, Subquery
+from django.db.models import Avg, Count, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.views.generic import (
     CreateView,
@@ -16,8 +16,10 @@ from django.views.generic import (
     ListView,
     UpdateView,
 )  # cambia
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin  # nuevo
 from django.contrib.messages.views import SuccessMessageMixin  # nuevo
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.core.paginator import Paginator
 from ordenes.models import Orden
 
 from django.urls import reverse_lazy
@@ -31,9 +33,15 @@ class VistaListaLibros(ListView):
     model = Libro
     context_object_name = "libros"
     template_name = "libros/lista_libros.html"
+    paginate_by = 5
 
     def get_queryset(self):
-        return super().get_queryset().annotate(promedio=Avg("resenas__calificacion"))
+        return (
+            super()
+            .get_queryset()
+            .order_by("titulo", "pk")
+            .annotate(promedio=Avg("resenas__calificacion"))
+        )
 
 
 class VistaDetalleLibro(DetailView):
@@ -56,6 +64,7 @@ class VistaDetalleLibro(DetailView):
             ).exists()
         )
         context["form"] = FormularioResena()
+        context.update(datos_de_resenas(self.object))
         return context
 
 
@@ -72,6 +81,7 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["libro"] = self.libro
+        context.update(datos_de_resenas(self.libro))
         return context
 
     def form_valid(self, form):
@@ -80,7 +90,9 @@ class VistaNuevaResena(LoginRequiredMixin, CreateView):
             return self.form_invalid(form)
         form.instance.libro = self.libro
         form.instance.autor = self.request.user
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        invalidar_cache_lista_libros()
+        return response
 
 
 class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
@@ -100,6 +112,7 @@ class VistaEditarResena(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         context["libro"] = self.object.libro
         context["ya_reseno"] = True
         context["editando"] = True
+        context.update(datos_de_resenas(self.object.libro))
         return context
 
 
@@ -111,6 +124,11 @@ class VistaNuevoLibro(PermissionRequiredMixin, CreateView):  # cambia
 
     def test_func(self):
         return self.request.user.is_staff
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        invalidar_cache_lista_libros()
+        return response
 
 
 class VistaEditarLibro(PermissionRequiredMixin, UpdateView):
@@ -198,3 +216,23 @@ class VistaBusqueda(ListView):  # nuevo
         context["precio_maximo"] = self.precio_maximo
         context["buscar_por_precio"] = self.precio_maximo is not None
         return context
+
+
+def datos_de_resenas(libro):  # nuevo
+    return {
+        "resenas": libro.resenas.select_related("autor"),
+        "estadisticas": libro.resenas.aggregate(
+            promedio=Avg("calificacion"), total=Count("id")
+        ),
+    }
+
+
+def invalidar_cache_lista_libros():
+    cache.delete(make_template_fragment_key("lista_libros"))
+    cantidad_paginas = Paginator(
+        Libro.objects.all(), VistaListaLibros.paginate_by
+    ).num_pages
+    for numero_pagina in range(1, cantidad_paginas + 1):
+        cache.delete(
+            make_template_fragment_key("lista_libros", [numero_pagina])
+        )

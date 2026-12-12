@@ -30,3 +30,8 @@ urlpatterns = [
     path("libros/", include("libros.urls")),  # nuevo
     path("ordenes/", include("ordenes.urls")),  # nuevo
 ]  + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)  # nuevo
+
+if "debug_toolbar" in settings.INSTALLED_APPS:  # nuevo
+    from debug_toolbar.toolbar import debug_toolbar_urls  # nuevo
+
+    urlpatterns += debug_toolbar_urls()  # nuevo
