@@ -1,10 +1,13 @@
 # libros/views.py
+from decimal import Decimal, InvalidOperation
+
 from django.contrib.auth.mixins import (
     LoginRequiredMixin,
     PermissionRequiredMixin,  # nuevo
     UserPassesTestMixin,
 )
-from django.db.models import Avg
+from django.contrib.postgres.search import SearchQuery, SearchVector
+from django.db.models import Avg, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.views.generic import (
     CreateView,
@@ -138,3 +141,60 @@ class VistaEliminarLibro(PermissionRequiredMixin, DeleteView):
     template_name = "libros/eliminar_libro.html"
     permission_required = "libros.delete_libro"
     success_url = reverse_lazy("lista_libros")
+
+
+class VistaBusqueda(ListView):  # nuevo
+    context_object_name = "libros"
+    template_name = "libros/busqueda.html"
+    paginate_by = 10
+
+    def get_queryset(self):
+        self.consulta = self.request.GET.get("q", "").strip()
+        self.precio_maximo = None
+        maximo = self.request.GET.get("max", "").strip()
+        if maximo:
+            try:
+                precio_maximo = Decimal(maximo)
+            except InvalidOperation:
+                pass
+            else:
+                if precio_maximo.is_finite() and precio_maximo >= 0:
+                    self.precio_maximo = precio_maximo
+
+        promedio_resenas = (
+            Resena.objects.filter(libro_id=OuterRef("pk"))
+            .order_by()
+            .values("libro_id")
+            .annotate(promedio=Avg("calificacion"))
+            .values("promedio")[:1]
+        )
+        queryset = Libro.objects.annotate(promedio=Subquery(promedio_resenas))
+        if self.consulta:
+            queryset = queryset.alias(
+                vector_busqueda=SearchVector(
+                    "titulo",
+                    "autor",
+                    "resenas__comentario",
+                    config="spanish",
+                )
+            ).filter(
+                vector_busqueda=SearchQuery(
+                    self.consulta,
+                    config="spanish",
+                    search_type="plain",
+                )
+            ).distinct()
+        elif self.precio_maximo is None:
+            return queryset.none()
+
+        if self.precio_maximo is not None:
+            queryset = queryset.filter(precio__lte=self.precio_maximo)
+
+        return queryset.order_by("titulo", "pk")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["consulta"] = self.consulta
+        context["precio_maximo"] = self.precio_maximo
+        context["buscar_por_precio"] = self.precio_maximo is not None
+        return context

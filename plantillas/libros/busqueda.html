@@ -1,0 +1,47 @@
+<!-- templates/libros/busqueda.html -->
+{% extends "_base.html" %}
+
+{% block titulo %}Buscar: {{ consulta }}{% endblock titulo %}
+
+{% block contenido %}
+  {% if consulta or buscar_por_precio %}
+    {% if consulta %}
+      <h1 class="h3 mb-4">Resultados para «{{ consulta }}»</h1>
+    {% else %}
+      <h1 class="h3 mb-4">Libros de hasta ${{ precio_maximo }}</h1>
+    {% endif %}
+    <div class="list-group">
+      {% for libro in libros %}
+        {% include "libros/_libro.html" %}
+      {% empty %}
+        {% if consulta %}
+          <p>No encontramos libros con «{{ consulta }}» en el título, el autor o sus reseñas.</p>
+        {% else %}
+          <p>No encontramos libros con ese precio máximo.</p>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% if is_paginated %}
+      <nav aria-label="Paginación de resultados">
+        <ul class="pagination justify-content-center mt-4">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="{% querystring page=page_obj.previous_page_number %}">Anterior</a>
+            </li>
+          {% endif %}
+          <li class="page-item disabled">
+            <span class="page-link">{{ page_obj.number }} de {{ paginator.num_pages }}</span>
+          </li>
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="{% querystring page=page_obj.next_page_number %}">Siguiente</a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+  {% else %}
+    <h1 class="h3">Buscar</h1>
+    <p>Busca por título, autor o reseñas, o indica un precio máximo.</p>
+  {% endif %}
+{% endblock contenido %}

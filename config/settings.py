@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",#sesiones guardadas en la base de datos
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.postgres",  # nuevo
      # Paquetes de terceros
     "crispy_forms",  # nuevo
     "crispy_bootstrap5",  # nuevo

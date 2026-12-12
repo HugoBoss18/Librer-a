@@ -423,3 +423,110 @@ class PruebasCrearGrupos(TestCase):
         self.assertEqual(
             Group.objects.filter(name__in=["Catálogo", "Moderación"]).count(), 2
         )
+
+class PruebasBusqueda(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        Libro.objects.create(titulo="Pedro Páramo", autor="Juan Rulfo", precio="189.00")
+        Libro.objects.create(titulo="Aura", autor="Carlos Fuentes", precio="159.00")
+        cls.lector = get_user_model().objects.create_user(
+            username="lector-busqueda", email="busqueda@ejemplo.mx"
+        )
+        cls.url = reverse("busqueda")
+
+    def buscar(self, consulta):
+        return self.client.get(self.url, {"q": consulta})
+
+    def test_por_titulo_sin_acentos_ni_mayusculas(self):
+        respuesta = self.buscar("PARAMO")
+        self.assertContains(respuesta, "Pedro Páramo")
+        self.assertNotContains(respuesta, "Aura")
+
+    def test_por_autor(self):
+        respuesta = self.buscar("fuentes")
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+
+    def test_busca_terminos_en_cualquier_orden(self):
+        libro = Libro.objects.create(
+            titulo="El laberinto de la soledad",
+            autor="Octavio Paz",
+            precio="200.00",
+        )
+        respuesta = self.buscar("soledad laberinto")
+        self.assertContains(respuesta, libro.titulo)
+
+    def test_busca_en_resenas_y_no_duplica_libros(self):
+        libro = Libro.objects.get(titulo="Aura")
+        Resena.objects.create(
+            libro=libro,
+            autor=self.lector,
+            calificacion=4,
+            comentario="Un laberinto de soledad.",
+        )
+        otro_lector = get_user_model().objects.create_user(
+            username="otro-lector", email="otro@ejemplo.mx"
+        )
+        Resena.objects.create(
+            libro=libro,
+            autor=otro_lector,
+            calificacion=2,
+            comentario="Laberinto y soledad.",
+        )
+        tercera_lectora = get_user_model().objects.create_user(
+            username="tercera-lectora", email="tercera@ejemplo.mx"
+        )
+        Resena.objects.create(
+            libro=libro,
+            autor=tercera_lectora,
+            calificacion=1,
+            comentario="Otra reseña.",
+        )
+
+        respuesta = self.buscar("laberinto soledad")
+
+        self.assertContains(respuesta, "Aura")
+        self.assertContains(respuesta, "2.3 / 5")
+        self.assertEqual(len(respuesta.context["libros"]), 1)
+
+    def test_precio_maximo_sin_consulta(self):
+        respuesta = self.client.get(self.url, {"q": "", "max": "160"})
+        self.assertContains(respuesta, "Aura")
+        self.assertNotContains(respuesta, "Pedro Páramo")
+        self.assertEqual(len(respuesta.context["libros"]), 1)
+
+    def test_precio_maximo_invalido_se_ignora(self):
+        respuesta = self.client.get(self.url, {"q": "fuentes", "max": "no-es-numero"})
+        self.assertContains(respuesta, "Aura")
+
+    def test_paginacion_conserva_la_consulta(self):
+        for numero in range(10):
+            Libro.objects.create(
+                titulo=f"Rulfo {numero}",
+                autor="Otro autor",
+                precio="100.00",
+            )
+
+        respuesta = self.buscar("rulfo")
+
+        self.assertEqual(len(respuesta.context["libros"]), 10)
+        self.assertContains(respuesta, "?q=rulfo&amp;page=2")
+        segunda_pagina = self.client.get(self.url, {"q": "rulfo", "page": 2})
+        self.assertEqual(segunda_pagina.status_code, 200)
+        self.assertEqual(len(segunda_pagina.context["libros"]), 1)
+
+    def test_sin_resultados(self):
+        respuesta = self.buscar("Cervantes")
+        self.assertContains(respuesta, "No encontramos libros con «Cervantes»")
+
+    def test_consulta_vacia(self):
+        respuesta = self.buscar("   ")
+        self.assertContains(
+            respuesta, "Busca por título, autor o reseñas, o indica un precio máximo."
+        )
+        self.assertEqual(len(respuesta.context["libros"]), 0)
+
+    def test_la_consulta_se_escapa(self):
+        respuesta = self.buscar("<b>hola</b>")
+        self.assertContains(respuesta, "&lt;b&gt;hola&lt;/b&gt;")
+        self.assertNotContains(respuesta, "<b>hola</b>")
