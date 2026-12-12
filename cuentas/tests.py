@@ -3,12 +3,21 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from allauth.account.models import EmailAddress  # nuevo
+from allauth.mfa.models import Authenticator
+from allauth.mfa.totp.internal.auth import (
+    TOTP,
+    format_hotp_value,
+    generate_totp_secret,
+    hotp_value,
+    yield_hotp_counters_from_time,
+)
 from allauth.socialaccount.models import SocialApp
 from django.conf import settings  # nuevo
 from django.contrib.auth import get_user_model
+from django.contrib.auth.hashers import PBKDF2PasswordHasher
 from django.core import mail  # nuevo
 from django.core.cache import cache  # nuevo
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import resolve, reverse
 
 
@@ -67,6 +76,7 @@ class PruebasRegistro(TestCase):
 
 class PruebasIngreso(TestCase):
     def setUp(self):
+        cache.clear()  # nuevo
         usuario = get_user_model().objects.create_user(
             username="ana",
             email="ana@ejemplo.mx",
@@ -104,6 +114,33 @@ class PruebasIngreso(TestCase):
             {"login": "ana@ejemplo.mx", "password": "Clave-segura-2026"},
         )
         self.assertRedirects(respuesta, reverse("account_email_verification_sent"))
+        self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
+
+    def test_hash_pbkdf2_se_actualiza_a_argon2_al_ingresar(self):
+        usuario = get_user_model().objects.get(email="ana@ejemplo.mx")
+        usuario.password = PBKDF2PasswordHasher().encode(
+            "Clave-segura-2026", salt="sal-pbkdf2-anterior"
+        )
+        usuario.save(update_fields=["password"])
+
+        respuesta = self.client.post(
+            reverse("account_login"),
+            {"login": usuario.email, "password": "Clave-segura-2026"},
+        )
+
+        self.assertRedirects(respuesta, reverse("inicio"))
+        usuario.refresh_from_db()
+        self.assertTrue(usuario.password.startswith("argon2$"))
+        self.assertTrue(usuario.check_password("Clave-segura-2026"))
+
+    def test_bloqueo_tras_cinco_intentos_fallidos(self):  # nuevo
+        url = reverse("account_login")
+        for _ in range(5):
+            self.client.post(url, {"login": "ana@ejemplo.mx", "password": "otra-clave"})
+        respuesta = self.client.post(
+            url, {"login": "ana@ejemplo.mx", "password": "Clave-segura-2026"}
+        )
+        self.assertContains(respuesta, "Demasiados intentos fallidos")
         self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
 
 class PruebasSesion(TestCase):
@@ -166,6 +203,83 @@ class PruebasSesion(TestCase):
     def test_inicio_no_saluda_a_usuario_anonimo(self):
         respuesta = self.client.get(reverse("inicio"))
         self.assertNotContains(respuesta, "Hola")
+
+
+class PruebasMFA(TransactionTestCase):
+    def setUp(self):
+        cache.clear()
+        self.staff = get_user_model().objects.create_user(
+            username="staff-mfa",
+            email="staff-mfa@ejemplo.mx",
+            password="Clave-segura-2026",
+            is_staff=True,
+        )
+        EmailAddress.objects.create(
+            user=self.staff,
+            email=self.staff.email,
+            verified=True,
+            primary=True,
+        )
+
+    def codigo_totp(self, secreto):
+        contador = next(yield_hotp_counters_from_time())
+        return format_hotp_value(hotp_value(secreto, contador))
+
+    def test_personal_sin_totp_debe_enrolarse_antes_de_entrar_al_admin(self):
+        respuesta = self.client.post(
+            reverse("account_login"),
+            {"login": self.staff.email, "password": "Clave-segura-2026"},
+            follow=True,
+        )
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            respuesta.resolver_match.url_name, "account_reauthenticate"
+        )
+        respuesta = self.client.post(
+            reverse("account_reauthenticate"),
+            {"password": "Clave-segura-2026"},
+            follow=True,
+        )
+        self.assertEqual(respuesta.resolver_match.url_name, "mfa_activate_totp")
+        secreto = self.client.session["mfa.totp.secret"]
+        respuesta = self.client.post(
+            reverse("mfa_activate_totp"),
+            {"code": self.codigo_totp(secreto)},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertTrue(
+            Authenticator.objects.filter(
+                user=self.staff, type=Authenticator.Type.TOTP
+            ).exists()
+        )
+        self.assertEqual(self.client.get(reverse("admin:index")).status_code, 200)
+
+    def test_personal_con_totp_debe_validarlo_en_cada_inicio_de_sesion(self):
+        secreto = generate_totp_secret()
+        TOTP.activate(self.staff, secreto)
+
+        self.client.force_login(self.staff)
+        respuesta = self.client.get(reverse("admin:index"))
+        self.assertIn(reverse("account_login"), respuesta["Location"])
+        self.assertFalse(respuesta.wsgi_request.user.is_authenticated)
+
+        respuesta = self.client.post(
+            reverse("account_login"),
+            {"login": self.staff.email, "password": "Clave-segura-2026"},
+        )
+        self.assertRedirects(
+            respuesta,
+            reverse("mfa_authenticate"),
+            fetch_redirect_response=False,
+        )
+
+        respuesta = self.client.post(
+            reverse("mfa_authenticate"),
+            {"code": self.codigo_totp(secreto)},
+        )
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(self.client.get(reverse("admin:index")).status_code, 200)
 
 
 class PruebasUsuarioPersonalizado(TestCase):

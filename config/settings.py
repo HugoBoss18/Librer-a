@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     #Paquetes de terceros
     "allauth",
     "allauth.account",
+    "allauth.mfa",
     "allauth.socialaccount",
     "allauth.socialaccount.providers.discord",
     "allauth.socialaccount.providers.github",
@@ -76,6 +77,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "allauth.account.middleware.AccountMiddleware", #middleware de allauth para manejar la autenticación
+    "cuentas.middleware.StaffMFAMiddleware",
 ]
 
 
@@ -142,6 +144,14 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher",
+    "django.contrib.auth.hashers.BCryptSHA256PasswordHasher",
+    "django.contrib.auth.hashers.ScryptPasswordHasher",
+]
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
@@ -194,6 +204,8 @@ DEFAULT_FROM_EMAIL = env.str(  # nuevo
     "DEFAULT_FROM_EMAIL", default="Librería <no-responder@localhost>"
 )
 SERVER_EMAIL = DEFAULT_FROM_EMAIL  # nuevo
+EMAIL_SUBJECT_PREFIX = "[Librería] "  # nuevo
+ADMINS = [("Administración", correo) for correo in env.list("ADMINS", default=[])]  # nuevo
 
 ACCOUNT_LOGIN_METHODS = {"email"}  # nuevo
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]  # nuevo
@@ -202,6 +214,9 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Librería] "  # nuevo
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"  # nuevo
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True  # nuevo
 ACCOUNT_EMAIL_NOTIFICATIONS = True  # nuevo
+MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
+MFA_TOTP_ISSUER = "Librería"
+MFA_TRUST_ENABLED = False
 
 # Formularios con Bootstrap
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"  # nuevo
@@ -221,6 +236,12 @@ SECRET_KEY = env.str('SECRET_KEY')
 DEBUG=env.bool('DEBUG', default=False)
 CSFR_TRUSTED_ORIGINS=env.list('CSFR_TRUSTED_ORIGINS', default=[])
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1", "web"])  # cambia
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")  # nuevo
+SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=False)  # nuevo
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)  # nuevo
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=False)  # nuevo
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=False)  # nuevo
 
 
 TESTING = "test" in sys.argv  # nuevo
@@ -264,3 +285,5 @@ SOCIALACCOUNT_PROVIDERS = {
 
 STRIPE_SECRET_KEY = env.str("STRIPE_SECRET_KEY", default="")  # nuevo
 STRIPE_WEBHOOK_SECRET = env.str("STRIPE_WEBHOOK_SECRET", default="")  # nuevo
+
+ADMIN_URL = env.str("ADMIN_URL", default="admin/")  # nuevo

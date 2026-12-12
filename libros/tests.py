@@ -15,6 +15,9 @@ from django.urls import reverse
 from django.utils.http import urlencode
 from PIL import Image
 
+from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
+from cuentas.signals import STAFF_MFA_SESSION_KEY
+
 from .models import Libro, Resena
 from .views import VistaBusqueda
 
@@ -610,6 +613,10 @@ class PruebasRendimiento(TestCase):  # nuevo
             password="Clave-segura-2026",
         )
         self.client.force_login(catalogadora)
+        TOTP.activate(catalogadora, generate_totp_secret())
+        session = self.client.session
+        session[STAFF_MFA_SESSION_KEY] = str(catalogadora.pk)
+        session.save()
         respuesta = self.client.post(
             reverse("nuevo_libro"),
             {"titulo": "A nuevo libro", "autor": "Autora", "precio": "120.00"},

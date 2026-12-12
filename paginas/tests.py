@@ -3,7 +3,10 @@ from django.test import SimpleTestCase
 from django.urls import reverse, resolve
 from django.templatetags.static import static
 from .views import VistaAcercaDe, VistaInicio  # nuevo
+from unittest.mock import patch  # nuevo
+from django.core import mail  # nuevo
 
+from django.test import SimpleTestCase, TestCase, override_settings  # cambia
 
 class PruebasPaginaInicio(SimpleTestCase):
     def test_url_existe_en_ubicacion_correcta(self):
@@ -63,3 +66,21 @@ class PruebasPaginaAcercaDe(SimpleTestCase):  # nuevo
         self.assertContains(self.respuesta, static("js/base.js"))
         self.assertContains(self.respuesta, static("img/logo.svg"), count=2)
         self.assertContains(self.respuesta, static("paginas/css/acerca_de.css"))
+
+@override_settings(ADMINS=[("Administración", "admin@ejemplo.mx")])  # nuevo
+class PruebasErrores(TestCase):
+    def test_pagina_404_propia(self):
+        respuesta = self.client.get("/no-existe/")
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTemplateUsed(respuesta, "404.html")
+        self.assertContains(respuesta, "No encontramos esa página", status_code=404)
+
+    def test_error_500_muestra_pagina_y_avisa(self):
+        self.client.raise_request_exception = False
+        with patch.object(
+            VistaInicio, "get_context_data", side_effect=RuntimeError("falla de prueba")
+        ):
+            respuesta = self.client.get(reverse("inicio"))
+        self.assertContains(respuesta, "Algo salió mal", status_code=500)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("falla de prueba", mail.outbox[0].body)
