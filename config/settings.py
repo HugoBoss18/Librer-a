@@ -70,6 +70,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # nuevo
     "django.contrib.sessions.middleware.SessionMiddleware", #lee la cokie de sesión y la asocia con la sesión del usuario
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -110,7 +111,7 @@ DATABASES = {
     'default': env.dj_db_url('DATABASE_URL'),
 }
 CACHES = {"default": env.dj_cache_url("CACHE_URL", default="locmem://")}  # nuevo
-DATABASES["default"]["PASSWORD"] = env.str("POSTGRES_PASSWORD")
+DATABASES["default"]["PASSWORD"] = env.str("POSTGRES_PASSWORD", default="")
 
 
 
@@ -174,6 +175,13 @@ STATIC_ROOT = BASE_DIR / 'archivos_estaticos'
 MEDIA_URL = "media/"  # nuevo
 MEDIA_ROOT = BASE_DIR / "media"  # nuevo
 
+STORAGES = {  # nuevo
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},  # nuevo
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},  # nuevo
+}  # nuevo
+
+
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -214,6 +222,7 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[Librería] "  # nuevo
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"  # nuevo
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True  # nuevo
 ACCOUNT_EMAIL_NOTIFICATIONS = True  # nuevo
+ALLAUTH_TRUSTED_PROXY_COUNT = env.int("ALLAUTH_TRUSTED_PROXY_COUNT", default=0)  # nuevo
 MFA_SUPPORTED_TYPES = ["totp", "recovery_codes"]
 MFA_TOTP_ISSUER = "Librería"
 MFA_TRUST_ENABLED = False
@@ -253,6 +262,9 @@ if DEBUG and not TESTING:  # nuevo
 
 if TESTING:  # nuevo
     CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}  # nuevo
+
+if TESTING:  # nuevo
+    STORAGES["staticfiles"]["BACKEND"] = "django.contrib.staticfiles.storage.StaticFilesStorage"  # nuevo
 
 def llaves_sociales(prefijo):
     client_id = env.str(f"{prefijo}_CLIENT_ID", default=None)
